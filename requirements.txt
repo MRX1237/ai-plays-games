@@ -1,0 +1,6 @@
+gymnasium
+pygame
+numpy
+torch
+stable-baselines3
+tensorboard
