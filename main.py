@@ -3,12 +3,14 @@ import sys
 
 # One place to launch everything:  python main.py
 MENU = [
-    ("Watch snake AI",                          "watch_snake.py"),
+    ("Watch snake AI (new)",                    "watch_snake.py"),
+    ("Watch snake AI (old, before the update)", "watch_snake.py old"),
+    ("Compare snake before / after (100 games)", "compare_snake.py"),
     ("Watch minesweeper AI",                    "watch_minesweeper.py"),
     ("Watch platformer AI",                     "watch_platformer.py"),
     ("Play platformer yourself",                "play_platformer.py"),
     ("Play platformer yourself (random level)", "play_platformer.py random"),
-    ("Train snake (DQN)",                       "train_snake.py"),
+    ("Train snake (PPO, new)",                  "train_snake.py"),
     ("Train minesweeper (mine-probability CNN)", "train_minesweeper_supervised.py"),
     ("Train platformer (PPO, random levels)",   "train_platformer_random.py"),
 ]

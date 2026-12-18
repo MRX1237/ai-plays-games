@@ -7,18 +7,27 @@ DIRS = [(0, -1), (1, 0), (0, 1), (-1, 0)]
 
 
 class SnakeEnv(gym.Env):
-    """Змейка. Действия относительные: 0 прямо, 1 направо, 2 налево."""
+    """Змейка. Действия относительные: 0 прямо, 1 направо, 2 налево.
+
+    space_features=True  (новая версия): к 11 признакам добавлены ещё 3 —
+        «сколько свободного места останется, если пойти прямо / направо / налево».
+    space_features=False (старая версия): только 11 признаков, как было раньше.
+        Нужна, чтобы проверить старую модель models/snake_dqn.zip.
+    """
 
     metadata = {"render_modes": ["human"], "render_fps": 15}
 
-    def __init__(self, size=13, render_mode=None, cell=30):
+    def __init__(self, size=13, render_mode=None, cell=30, space_features=True):
         super().__init__()
         self.size = size
         self.render_mode = render_mode
         self.cell = cell
+        self.space_features = space_features
         self.action_space = spaces.Discrete(3)
         # 3 опасности + 4 направления + 4 положения еды = 11 признаков
-        self.observation_space = spaces.Box(0.0, 1.0, shape=(11,), dtype=np.float32)
+        # (+ 3 признака свободного места в новой версии = 14)
+        n_obs = 14 if space_features else 11
+        self.observation_space = spaces.Box(0.0, 1.0, shape=(n_obs,), dtype=np.float32)
         self._screen = None
         self._clock = None
 
@@ -42,6 +51,29 @@ class SnakeEnv(gym.Env):
         x, y = p
         out = x < 0 or y < 0 or x >= self.size or y >= self.size
         return out or p in self.snake[:-1]
+
+    def _free_space(self, start):
+        """Какая доля свободного поля будет доступна, если голова встанет на клетку start.
+
+        Это «заливка», как ведро с краской в Paint: от клетки start расходимся
+        во все стороны, пока не упрёмся в стены или в тело змейки, и считаем клетки.
+        1.0 — доступно всё свободное поле, 0.1 — тупик (змейка сама себя заперла).
+        """
+        if self._collides(start):
+            return 0.0
+        body = set(self.snake[:-1])  # хвост на следующем ходу уедет, его клетка освободится
+        seen = {start}
+        stack = [start]
+        while stack:
+            x, y = stack.pop()
+            for dx, dy in DIRS:
+                p = (x + dx, y + dy)
+                if (0 <= p[0] < self.size and 0 <= p[1] < self.size
+                        and p not in body and p not in seen):
+                    seen.add(p)
+                    stack.append(p)
+        free = self.size * self.size - len(body)  # все клетки, не занятые телом
+        return len(seen) / free
 
     def _dist(self, p):
         return abs(p[0] - self.food[0]) + abs(p[1] - self.food[1])
@@ -96,6 +128,11 @@ class SnakeEnv(gym.Env):
             d == 0, d == 1, d == 2, d == 3,                      # куда смотрим
             fx < head[0], fx > head[0], fy < head[1], fy > head[1],  # где еда
         ]
+        if self.space_features:
+            # сколько места останется, если пойти прямо / направо / налево
+            for turn in (d, d + 1, d - 1):
+                dx, dy = DIRS[turn % 4]
+                obs.append(self._free_space((head[0] + dx, head[1] + dy)))
         return np.array(obs, dtype=np.float32)
 
     # ---------- отрисовка ----------
